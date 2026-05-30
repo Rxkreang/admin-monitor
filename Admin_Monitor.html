@@ -1,0 +1,1915 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Admin Monitor</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #f0f2f5; --card: #ffffff; --text: #1a1a2e; --text2: #6c757d;
+  --primary: #4361ee; --primary-light: #e8ecfd; --primary-dark: #3a56d4;
+  --success: #2ecc71; --success-light: #e8faf0;
+  --warning: #f39c12; --warning-light: #fef5e7;
+  --danger: #e74c3c; --danger-light: #fdecea;
+  --info: #3498db; --info-light: #ebf5fb;
+  --border: #e0e0e0; --shadow: 0 2px 8px rgba(0,0,0,.08);
+  --radius: 14px; --radius-sm: 8px;
+  --nav-h: 64px; --header-h: 56px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Noto Sans Thai', sans-serif;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family: var(--font); background: var(--bg); color: var(--text);
+  min-height: 100dvh; overflow-x: hidden;
+  padding-bottom: calc(var(--nav-h) + 16px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== HEADER ===== */
+.app-header {
+  position: sticky; top: 0; z-index: 100;
+  background: var(--primary); color: #fff;
+  height: var(--header-h); display: flex; align-items: center;
+  padding: 0 16px; gap: 10px;
+  box-shadow: 0 2px 12px rgba(67,97,238,.3);
+}
+.app-header h1 { font-size: 18px; font-weight: 700; flex:1; }
+.header-status {
+  font-size: 11px; background: rgba(255,255,255,.2);
+  padding: 4px 10px; border-radius: 20px;
+  display: flex; align-items: center; gap: 5px;
+}
+.header-status .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--success); animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+/* ===== BOTTOM NAV ===== */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 100;
+  height: var(--nav-h); background: var(--card);
+  display: flex; border-top: 1px solid var(--border);
+  box-shadow: 0 -2px 12px rgba(0,0,0,.06);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+.nav-item {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 3px;
+  color: var(--text2); font-size: 11px; font-weight: 500;
+  cursor: pointer; transition: all .2s; border: none; background: none;
+  position: relative;
+}
+.nav-item.active { color: var(--primary); }
+.nav-item.active::before {
+  content: ''; position: absolute; top: 0; left: 25%; right: 25%;
+  height: 3px; background: var(--primary); border-radius: 0 0 3px 3px;
+}
+.nav-item svg { width: 22px; height: 22px; }
+.nav-badge {
+  position: absolute; top: 4px; right: calc(50% - 18px);
+  background: var(--danger); color: #fff; font-size: 9px;
+  min-width: 16px; height: 16px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700;
+}
+
+/* ===== PAGES ===== */
+.page { display: none; padding: 12px; animation: fadeIn .3s; }
+.page.active { display: block; }
+@keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+
+/* ===== CARDS ===== */
+.card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 16px; margin-bottom: 12px; box-shadow: var(--shadow);
+}
+.card-title {
+  font-size: 13px; color: var(--text2); font-weight: 600;
+  margin-bottom: 10px; display: flex; align-items: center; gap: 6px;
+}
+
+/* ===== KPI GRID ===== */
+.kpi-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.kpi-card {
+  background: var(--card); border-radius: var(--radius);
+  padding: 14px; box-shadow: var(--shadow); text-align: center;
+}
+.kpi-card .kpi-icon { font-size: 24px; margin-bottom: 6px; }
+.kpi-card .kpi-value { font-size: 26px; font-weight: 800; color: var(--primary); line-height: 1.1; }
+.kpi-card .kpi-label { font-size: 11px; color: var(--text2); margin-top: 4px; }
+.kpi-card.success .kpi-value { color: var(--success); }
+.kpi-card.warning .kpi-value { color: var(--warning); }
+.kpi-card.danger .kpi-value { color: var(--danger); }
+
+/* ===== SHIFT STATUS BAR ===== */
+.shift-bar {
+  background: linear-gradient(135deg, var(--primary), #7c3aed);
+  border-radius: var(--radius); padding: 16px; color: #fff;
+  margin-bottom: 12px; position: relative; overflow: hidden;
+}
+.shift-bar::after {
+  content: ''; position: absolute; top: -30px; right: -20px;
+  width: 100px; height: 100px; border-radius: 50%;
+  background: rgba(255,255,255,.1);
+}
+.shift-bar .shift-label { font-size: 12px; opacity: .8; }
+.shift-bar .shift-admin { font-size: 20px; font-weight: 700; margin: 4px 0; }
+.shift-bar .shift-time { font-size: 13px; opacity: .9; display: flex; align-items: center; gap: 6px; }
+.shift-bar .shift-countdown {
+  font-size: 14px; font-weight: 700;
+  background: rgba(255,255,255,.2); padding: 4px 12px;
+  border-radius: 20px; margin-top: 8px; display: inline-block;
+}
+
+/* ===== CHECK-IN PAGE ===== */
+.checkin-container { text-align: center; padding: 20px 0; }
+.admin-selector {
+  display: flex; gap: 12px; justify-content: center; margin: 20px 0;
+}
+.admin-btn {
+  width: 120px; padding: 20px 16px; border-radius: var(--radius);
+  border: 3px solid var(--border); background: var(--card);
+  cursor: pointer; transition: all .3s; text-align: center;
+}
+.admin-btn.selected { border-color: var(--primary); background: var(--primary-light); }
+.admin-btn .admin-avatar { font-size: 40px; margin-bottom: 8px; display: block; }
+.admin-btn .admin-name { font-size: 14px; font-weight: 600; }
+
+.checkin-action {
+  margin: 24px auto; width: 160px; height: 160px; border-radius: 50%;
+  border: none; font-size: 18px; font-weight: 700; color: #fff;
+  cursor: pointer; transition: all .3s; display: flex;
+  flex-direction: column; align-items: center; justify-content: center;
+  box-shadow: 0 8px 25px rgba(46,204,113,.4);
+}
+.checkin-action.check-in { background: linear-gradient(135deg, var(--success), #27ae60); }
+.checkin-action.check-out { background: linear-gradient(135deg, var(--danger), #c0392b); box-shadow: 0 8px 25px rgba(231,76,60,.4); }
+.checkin-action .action-icon { font-size: 36px; margin-bottom: 4px; }
+.checkin-action:active { transform: scale(.95); }
+
+.checkin-status {
+  margin: 16px 0; padding: 16px; border-radius: var(--radius);
+  font-size: 14px;
+}
+.checkin-status.on-duty {
+  background: var(--success-light); color: #27ae60; border: 1px solid #27ae60;
+}
+.checkin-status.off-duty {
+  background: var(--bg); color: var(--text2); border: 1px solid var(--border);
+}
+
+.checkin-timer { font-size: 32px; font-weight: 800; color: var(--primary); margin: 8px 0; }
+
+.checkin-history { text-align: left; }
+.history-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 10px 0; border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.history-item:last-child { border-bottom: none; }
+.history-dot {
+  width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0;
+}
+.history-dot.in { background: var(--success); }
+.history-dot.out { background: var(--danger); }
+
+/* ===== CHAT LOG ===== */
+.chat-filters {
+  display: flex; gap: 8px; margin-bottom: 12px; overflow-x: auto;
+  padding-bottom: 4px; -webkit-overflow-scrolling: touch;
+}
+.filter-chip {
+  padding: 6px 14px; border-radius: 20px; border: 1px solid var(--border);
+  background: var(--card); font-size: 12px; white-space: nowrap;
+  cursor: pointer; transition: all .2s;
+}
+.filter-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+.chat-item {
+  background: var(--card); border-radius: var(--radius);
+  padding: 14px; margin-bottom: 8px; box-shadow: var(--shadow);
+  border-left: 4px solid var(--border);
+}
+.chat-item.fast { border-left-color: var(--success); }
+.chat-item.normal { border-left-color: var(--warning); }
+.chat-item.slow { border-left-color: var(--danger); }
+.chat-item .chat-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 6px;
+}
+.chat-item .chat-customer { font-weight: 600; font-size: 14px; }
+.chat-item .chat-time-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 10px; font-weight: 600;
+}
+.chat-item .chat-time-badge.fast { background: var(--success-light); color: var(--success); }
+.chat-item .chat-time-badge.normal { background: var(--warning-light); color: var(--warning); }
+.chat-item .chat-time-badge.slow { background: var(--danger-light); color: var(--danger); }
+.chat-item .chat-meta { font-size: 12px; color: var(--text2); display: flex; flex-wrap: wrap; gap: 8px; }
+.chat-item .chat-meta span { display: flex; align-items: center; gap: 3px; }
+.chat-item .account-warn {
+  color: var(--danger); font-weight: 600;
+  background: var(--danger-light); padding: 4px 8px;
+  border-radius: var(--radius-sm); margin-top: 6px; font-size: 12px;
+}
+
+/* ===== SETTINGS ===== */
+.settings-group {
+  background: var(--card); border-radius: var(--radius);
+  margin-bottom: 12px; overflow: hidden; box-shadow: var(--shadow);
+}
+.settings-group-title {
+  font-size: 13px; font-weight: 700; color: var(--text2);
+  padding: 12px 16px 0; text-transform: uppercase; letter-spacing: .5px;
+}
+.setting-item {
+  padding: 14px 16px; display: flex; align-items: center; gap: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.setting-item:last-child { border-bottom: none; }
+.setting-item .setting-icon { font-size: 20px; flex-shrink: 0; }
+.setting-item .setting-info { flex: 1; }
+.setting-item .setting-label { font-size: 14px; font-weight: 600; }
+.setting-item .setting-desc { font-size: 11px; color: var(--text2); }
+.setting-item input[type="text"],
+.setting-item input[type="time"],
+.setting-item input[type="number"] {
+  border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 8px 12px; font-size: 14px; width: 100%;
+  font-family: var(--font); background: var(--bg);
+}
+.setting-item input:focus { outline: none; border-color: var(--primary); }
+
+/* Shift Schedule Grid */
+.shift-grid {
+  display: grid; grid-template-columns: 60px 1fr 1fr 40px;
+  gap: 6px; align-items: center; padding: 12px; font-size: 13px;
+}
+.shift-grid .day-label { font-weight: 600; }
+.shift-grid input[type="time"] {
+  padding: 6px 4px; font-size: 12px; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--bg); width: 100%;
+}
+.shift-grid .toggle-wrap { text-align: center; }
+
+/* Toggle Switch */
+.toggle { position: relative; width: 44px; height: 24px; display: inline-block; }
+.toggle input { opacity: 0; width: 0; height: 0; }
+.toggle .slider {
+  position: absolute; inset: 0; background: #ccc; border-radius: 24px;
+  cursor: pointer; transition: .3s;
+}
+.toggle .slider::before {
+  content: ''; position: absolute; width: 18px; height: 18px;
+  left: 3px; bottom: 3px; background: #fff; border-radius: 50%;
+  transition: .3s;
+}
+.toggle input:checked + .slider { background: var(--primary); }
+.toggle input:checked + .slider::before { transform: translateX(20px); }
+
+/* Bank Account Tags */
+.account-tags { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0; }
+.account-tag {
+  background: var(--info-light); color: var(--info); padding: 4px 10px;
+  border-radius: 20px; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; gap: 4px;
+}
+.account-tag .remove-tag {
+  cursor: pointer; font-size: 14px; opacity: .6;
+  width: 18px; height: 18px; display: flex; align-items: center;
+  justify-content: center; border-radius: 50%; transition: .2s;
+}
+.account-tag .remove-tag:hover { opacity: 1; background: rgba(0,0,0,.1); }
+
+.add-row { display: flex; gap: 8px; padding: 0 16px 12px; }
+.add-row input {
+  flex: 1; padding: 8px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 14px; background: var(--bg);
+}
+.add-row button {
+  padding: 8px 16px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary); color: #fff; font-weight: 600;
+  cursor: pointer; font-size: 14px;
+}
+
+/* Buttons */
+.btn {
+  padding: 12px 24px; border: none; border-radius: var(--radius-sm);
+  font-size: 14px; font-weight: 600; cursor: pointer;
+  transition: all .2s; font-family: var(--font);
+}
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-primary:active { background: var(--primary-dark); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-outline { background: none; border: 1px solid var(--border); color: var(--text); }
+.btn-block { width: 100%; display: block; }
+.btn-sm { padding: 8px 14px; font-size: 12px; }
+
+/* Alerts */
+.alert-list { margin-bottom: 12px; }
+.alert-item {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 10px 14px; border-radius: var(--radius-sm);
+  margin-bottom: 6px; font-size: 13px;
+}
+.alert-item.alert-danger { background: var(--danger-light); color: #c0392b; }
+.alert-item.alert-warning { background: var(--warning-light); color: #e67e22; }
+.alert-item.alert-success { background: var(--success-light); color: #27ae60; }
+.alert-item .alert-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+
+/* Admin compare */
+.admin-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.admin-card {
+  background: var(--card); border-radius: var(--radius); padding: 14px;
+  text-align: center; box-shadow: var(--shadow);
+}
+.admin-card .admin-emoji { font-size: 32px; margin-bottom: 6px; }
+.admin-card .admin-name { font-size: 14px; font-weight: 700; margin-bottom: 8px; }
+.admin-card .admin-stat { font-size: 12px; color: var(--text2); margin: 4px 0; }
+.admin-card .admin-stat strong { color: var(--text); font-size: 16px; }
+.admin-card .grade-badge {
+  display: inline-block; padding: 4px 16px; border-radius: 20px;
+  font-size: 18px; font-weight: 800; margin-top: 8px;
+}
+.grade-A { background: var(--success-light); color: var(--success); }
+.grade-B { background: var(--info-light); color: var(--info); }
+.grade-C { background: var(--warning-light); color: var(--warning); }
+.grade-D { background: var(--danger-light); color: var(--danger); }
+
+/* Chart container */
+.chart-wrap { position: relative; height: 220px; margin: 8px 0; }
+
+/* Empty state */
+.empty-state {
+  text-align: center; padding: 40px 20px; color: var(--text2);
+}
+.empty-state .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-state .empty-text { font-size: 14px; }
+
+/* Modal */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,.5);
+  z-index: 200; display: none; align-items: flex-end; justify-content: center;
+}
+.modal-overlay.show { display: flex; }
+.modal-content {
+  background: var(--card); border-radius: var(--radius) var(--radius) 0 0;
+  width: 100%; max-width: 500px; max-height: 80vh;
+  overflow-y: auto; padding: 20px; animation: slideUp .3s;
+}
+@keyframes slideUp { from{transform:translateY(100%)} to{transform:none} }
+.modal-header {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 16px;
+}
+.modal-header h3 { font-size: 18px; font-weight: 700; }
+.modal-close {
+  width: 32px; height: 32px; border-radius: 50%; border: none;
+  background: var(--bg); cursor: pointer; font-size: 18px;
+  display: flex; align-items: center; justify-content: center;
+}
+
+/* Loading */
+.loading { text-align: center; padding: 40px; }
+.spinner {
+  width: 36px; height: 36px; border: 3px solid var(--border);
+  border-top-color: var(--primary); border-radius: 50%;
+  animation: spin .8s linear infinite; margin: 0 auto 12px;
+}
+@keyframes spin { to{transform:rotate(360deg)} }
+
+/* Refresh indicator */
+.refresh-bar {
+  position: fixed; top: var(--header-h); left: 0; right: 0;
+  height: 3px; background: var(--primary); z-index: 99;
+  transform: scaleX(0); transform-origin: left;
+  transition: transform .3s;
+}
+.refresh-bar.active { animation: progress 2s ease-in-out; }
+@keyframes progress { 0%{transform:scaleX(0)} 50%{transform:scaleX(.7)} 100%{transform:scaleX(1)} }
+
+/* Toast */
+.toast {
+  position: fixed; bottom: calc(var(--nav-h) + 20px);
+  left: 50%; transform: translateX(-50%) translateY(100px);
+  background: var(--text); color: #fff; padding: 10px 20px;
+  border-radius: 24px; font-size: 13px; font-weight: 500;
+  z-index: 300; transition: transform .3s; white-space: nowrap;
+}
+.toast.show { transform: translateX(-50%) translateY(0); }
+
+/* ===== LOGIN SCREEN ===== */
+.login-overlay {
+  position: fixed; inset: 0; z-index: 500;
+  background: linear-gradient(135deg, #4361ee 0%, #7c3aed 100%);
+  display: flex; align-items: center; justify-content: center;
+  transition: opacity .4s, visibility .4s;
+}
+.login-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+.login-box {
+  background: var(--card); border-radius: 20px; padding: 36px 28px;
+  width: 90%; max-width: 360px; box-shadow: 0 20px 60px rgba(0,0,0,.3);
+  text-align: center;
+}
+.login-box .login-logo { font-size: 48px; margin-bottom: 8px; }
+.login-box h2 { font-size: 22px; font-weight: 800; margin-bottom: 4px; color: var(--text); }
+.login-box .login-sub { font-size: 13px; color: var(--text2); margin-bottom: 24px; }
+.login-box input[type="password"] {
+  width: 100%; padding: 14px 16px; border: 2px solid var(--border);
+  border-radius: var(--radius-sm); font-size: 16px; text-align: center;
+  font-family: var(--font); background: var(--bg);
+  transition: border-color .2s; letter-spacing: 4px;
+}
+.login-box input[type="password"]:focus { outline: none; border-color: var(--primary); }
+.login-box input[type="password"].error { border-color: var(--danger); animation: shake .4s; }
+@keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+.login-box .login-btn {
+  width: 100%; padding: 14px; border: none; border-radius: var(--radius-sm);
+  background: var(--primary); color: #fff; font-size: 16px; font-weight: 700;
+  cursor: pointer; margin-top: 16px; font-family: var(--font);
+  transition: background .2s;
+}
+.login-box .login-btn:active { background: var(--primary-dark); }
+.login-box .login-error {
+  color: var(--danger); font-size: 13px; margin-top: 10px;
+  min-height: 20px;
+}
+.login-box .login-hint {
+  font-size: 11px; color: var(--text2); margin-top: 16px;
+  padding-top: 16px; border-top: 1px solid var(--border);
+}
+.login-settings {
+  margin-top: 20px; text-align: left;
+}
+.login-settings summary {
+  font-size: 12px; color: var(--text2); cursor: pointer;
+  margin-bottom: 8px;
+}
+.login-settings input[type="password"],
+.login-settings input[type="text"] {
+  width: 100%; padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 6px; font-size: 13px; margin-top: 6px;
+  font-family: var(--font); background: var(--bg);
+  letter-spacing: 0; text-align: left;
+}
+.login-settings label { font-size: 12px; color: var(--text2); display: block; margin-top: 10px; }
+
+/* App hidden until login */
+.app-hidden .app-header,
+.app-hidden .page,
+.app-hidden .bottom-nav,
+.app-hidden .refresh-bar { display: none !important; }
+
+/* Responsive */
+@media(min-width:480px) {
+  .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+  .page { padding: 16px; max-width: 600px; margin: 0 auto; }
+}
+</style>
+</head>
+<body class="app-hidden">
+
+<!-- ====== LOGIN SCREEN ====== -->
+<div class="login-overlay" id="loginOverlay">
+  <div class="login-box">
+    <div class="login-logo">🔒</div>
+    <h2>Admin Monitor</h2>
+    <p class="login-sub">กรุณาใส่รหัสผ่านเพื่อเข้าใช้งาน</p>
+    <input type="password" id="loginPassword" placeholder="รหัสผ่าน" autofocus
+      onkeydown="if(event.key==='Enter')doLogin()">
+    <button class="login-btn" onclick="doLogin()">เข้าสู่ระบบ</button>
+    <div class="login-error" id="loginError"></div>
+
+    <div class="login-settings">
+      <details>
+        <summary>ตั้งรหัสผ่านครั้งแรก / เปลี่ยนรหัสผ่าน</summary>
+        <label>รหัสผ่านใหม่</label>
+        <input type="password" id="newPass1" placeholder="ตั้งรหัสผ่านใหม่">
+        <label>ยืนยันรหัสผ่านใหม่</label>
+        <input type="password" id="newPass2" placeholder="พิมพ์รหัสผ่านอีกครั้ง"
+          onkeydown="if(event.key==='Enter')setNewPassword()">
+        <button class="login-btn" onclick="setNewPassword()" style="margin-top:10px;background:#2ecc71">
+          ตั้งรหัสผ่าน
+        </button>
+      </details>
+    </div>
+
+    <p class="login-hint">เข้าใช้ครั้งแรก? กด "ตั้งรหัสผ่านครั้งแรก" ด้านบน</p>
+  </div>
+</div>
+
+<!-- HEADER -->
+<header class="app-header">
+  <h1>Admin Monitor</h1>
+  <div class="header-status" id="headerStatus">
+    <div class="dot"></div>
+    <span id="headerStatusText">Online</span>
+  </div>
+  <button onclick="doLogout()" style="background:rgba(255,255,255,.2);border:none;color:#fff;padding:6px 12px;border-radius:16px;font-size:11px;cursor:pointer;font-family:var(--font)">ออก</button>
+</header>
+
+<!-- REFRESH BAR -->
+<div class="refresh-bar" id="refreshBar"></div>
+
+<!-- ====== PAGE: DASHBOARD ====== -->
+<div class="page active" id="pageDashboard">
+
+  <!-- Shift Status -->
+  <div class="shift-bar" id="shiftBar">
+    <div class="shift-label">กะปัจจุบัน</div>
+    <div class="shift-admin" id="shiftAdmin">--</div>
+    <div class="shift-time" id="shiftTime">--</div>
+    <div class="shift-countdown" id="shiftCountdown">--:--:--</div>
+  </div>
+
+  <!-- KPI Cards -->
+  <div class="kpi-grid" id="kpiGrid">
+    <div class="kpi-card">
+      <div class="kpi-icon">💬</div>
+      <div class="kpi-value" id="kpiChats">0</div>
+      <div class="kpi-label">แชททั้งหมด</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon">⚡</div>
+      <div class="kpi-value" id="kpiAvgTime">0</div>
+      <div class="kpi-label">นาที (เฉลี่ย)</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon">🏦</div>
+      <div class="kpi-value" id="kpiAccuracy">0%</div>
+      <div class="kpi-label">บัญชีถูกต้อง</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-icon">🏆</div>
+      <div class="kpi-value" id="kpiGrade">-</div>
+      <div class="kpi-label">เกรดรวม</div>
+    </div>
+  </div>
+
+  <!-- Alerts -->
+  <div class="alert-list" id="alertList"></div>
+
+  <!-- Admin Compare -->
+  <div class="card">
+    <div class="card-title">👥 เปรียบเทียบแอดมิน</div>
+    <div class="admin-compare" id="adminCompare"></div>
+  </div>
+
+  <!-- Response Time Chart -->
+  <div class="card">
+    <div class="card-title">📊 เวลาตอบแชท (นาที)</div>
+    <div class="chart-wrap"><canvas id="chartResponseTime"></canvas></div>
+  </div>
+
+  <!-- Category Chart -->
+  <div class="card">
+    <div class="card-title">📋 ประเภทคำถาม</div>
+    <div class="chart-wrap"><canvas id="chartCategory"></canvas></div>
+  </div>
+
+  <!-- Hourly Chart -->
+  <div class="card">
+    <div class="card-title">🕐 ปริมาณแชทรายชั่วโมง</div>
+    <div class="chart-wrap"><canvas id="chartHourly"></canvas></div>
+  </div>
+
+  <button class="btn btn-primary btn-block" onclick="fetchData()" style="margin-top:8px">
+    🔄 ดึงข้อมูลใหม่
+  </button>
+  <p style="text-align:center;font-size:11px;color:var(--text2);margin-top:8px" id="lastUpdate">
+    อัพเดตล่าสุด: -
+  </p>
+</div>
+
+<!-- ====== PAGE: CHECK-IN ====== -->
+<div class="page" id="pageCheckin">
+  <div class="checkin-container">
+    <h2 style="font-size:20px;margin-bottom:4px">เข้ากะ / ออกกะ</h2>
+    <p style="font-size:13px;color:var(--text2)">เลือกชื่อแล้วกดปุ่มเพื่อบันทึก</p>
+
+    <div class="admin-selector" id="adminSelector"></div>
+
+    <div id="checkinStatusBox" class="checkin-status off-duty">
+      ยังไม่มีแอดมินเข้ากะ
+    </div>
+
+    <div class="checkin-timer" id="checkinTimer" style="display:none">00:00:00</div>
+
+    <button class="checkin-action check-in" id="checkinBtn" onclick="toggleCheckin()">
+      <span class="action-icon">🟢</span>
+      เข้ากะ
+    </button>
+  </div>
+
+  <div class="card checkin-history">
+    <div class="card-title">📝 ประวัติเข้า-ออกกะ</div>
+    <div id="checkinHistory">
+      <div class="empty-state">
+        <div class="empty-icon">📋</div>
+        <div class="empty-text">ยังไม่มีประวัติ</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== PAGE: CHAT LOG ====== -->
+<div class="page" id="pageChats">
+  <div class="chat-filters" id="chatFilters">
+    <button class="filter-chip active" data-filter="all">ทั้งหมด</button>
+    <button class="filter-chip" data-filter="fast">เร็ว ≤5น.</button>
+    <button class="filter-chip" data-filter="normal">ปกติ 6-15น.</button>
+    <button class="filter-chip" data-filter="slow">ช้า >15น.</button>
+    <button class="filter-chip" data-filter="account-error">บัญชีผิด</button>
+  </div>
+  <div id="chatList">
+    <div class="empty-state">
+      <div class="empty-icon">💬</div>
+      <div class="empty-text">ยังไม่มีข้อมูลแชท<br>กดปุ่ม "ดึงข้อมูลใหม่" ที่หน้า Dashboard</div>
+    </div>
+  </div>
+</div>
+
+<!-- ====== PAGE: SETTINGS ====== -->
+<div class="page" id="pageSettings">
+
+  <!-- Facebook API -->
+  <div class="settings-group">
+    <div class="settings-group-title">🔗 Facebook API</div>
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-label">Page Access Token</div>
+        <input type="text" id="setToken" placeholder="EAAxxxx...">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-label">Page ID</div>
+        <input type="text" id="setPageId" placeholder="1234567890">
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Management -->
+  <div class="settings-group" id="adminSettings">
+    <div class="settings-group-title">👤 จัดการแอดมิน</div>
+    <div id="adminSettingsList"></div>
+    <div style="padding:12px 16px">
+      <button class="btn btn-outline btn-block btn-sm" onclick="addAdmin()">+ เพิ่มแอดมิน</button>
+    </div>
+  </div>
+
+  <!-- Bank Accounts -->
+  <div class="settings-group">
+    <div class="settings-group-title">🏦 เลขบัญชีที่ถูกต้อง</div>
+    <div style="padding:12px 16px">
+      <div class="account-tags" id="accountTags"></div>
+    </div>
+    <div class="add-row">
+      <input type="text" id="newAccount" placeholder="เลขบัญชี เช่น 1234567890">
+      <button onclick="addAccount()">เพิ่ม</button>
+    </div>
+  </div>
+
+  <!-- KPI Thresholds -->
+  <div class="settings-group">
+    <div class="settings-group-title">📊 เกณฑ์ KPI</div>
+    <div class="setting-item">
+      <div class="setting-icon">⚡</div>
+      <div class="setting-info">
+        <div class="setting-label">ตอบเร็ว (นาที)</div>
+        <div class="setting-desc">ตอบภายในกี่นาทีถือว่า "ดีเยี่ยม"</div>
+        <input type="number" id="kpiExcellent" value="5" min="1" max="60">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-icon">⏱️</div>
+      <div class="setting-info">
+        <div class="setting-label">ตอบปกติ (นาที)</div>
+        <div class="setting-desc">ตอบเกินกี่นาทีถือว่า "ช้า"</div>
+        <input type="number" id="kpiNormal" value="15" min="1" max="120">
+      </div>
+    </div>
+  </div>
+
+  <!-- LINE Settings -->
+  <div class="settings-group">
+    <div class="settings-group-title">📱 LINE Messaging API</div>
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-label">Channel Access Token</div>
+        <input type="text" id="setLineToken" placeholder="LINE Channel Access Token">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-info">
+        <div class="setting-label">User ID</div>
+        <input type="text" id="setLineUserId" placeholder="Uxxxxxxx">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-icon">🔔</div>
+      <div class="setting-info">
+        <div class="setting-label">เปิดใช้ LINE แจ้งเตือน</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="setLineEnabled">
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- System -->
+  <div class="settings-group">
+    <div class="settings-group-title">⚙️ ระบบ</div>
+    <div class="setting-item">
+      <div class="setting-icon">🕐</div>
+      <div class="setting-info">
+        <div class="setting-label">ดึงข้อมูลย้อนหลัง (ชั่วโมง)</div>
+        <input type="number" id="setFetchHours" value="24" min="1" max="168">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-icon">⏰</div>
+      <div class="setting-info">
+        <div class="setting-label">ตัดข้อมูลเกิน (นาที)</div>
+        <div class="setting-desc">ไม่นับแชทที่เวลาตอบเกินกำหนด</div>
+        <input type="number" id="setMaxMinutes" value="120" min="30" max="1440">
+      </div>
+    </div>
+    <div class="setting-item">
+      <div class="setting-icon">🔄</div>
+      <div class="setting-info">
+        <div class="setting-label">อัพเดตอัตโนมัติเมื่อจบกะ</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="setAutoUpdate" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <button class="btn btn-primary btn-block" onclick="saveSettings()" style="margin-top:4px">
+    💾 บันทึกการตั้งค่า
+  </button>
+  <button class="btn btn-outline btn-block" onclick="exportSettings()" style="margin-top:8px">
+    📤 ส่งออก config.py
+  </button>
+  <p style="text-align:center;font-size:11px;color:var(--text2);margin:12px 0">
+    Admin Monitor v2.0 — ระบบตรวจสอบแอดมิน
+  </p>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ADMIN SHIFT MODAL -->
+<div class="modal-overlay" id="shiftModal">
+  <div class="modal-content">
+    <div class="modal-header">
+      <h3 id="shiftModalTitle">ตารางกะ</h3>
+      <button class="modal-close" onclick="closeShiftModal()">&times;</button>
+    </div>
+    <div class="shift-grid" id="shiftGridContent">
+      <div style="font-weight:700;font-size:12px">วัน</div>
+      <div style="font-weight:700;font-size:12px;text-align:center">เข้า</div>
+      <div style="font-weight:700;font-size:12px;text-align:center">ออก</div>
+      <div style="font-weight:700;font-size:12px;text-align:center">เปิด</div>
+    </div>
+    <button class="btn btn-primary btn-block" onclick="saveShiftSchedule()" style="margin-top:12px">
+      บันทึกตารางกะ
+    </button>
+  </div>
+</div>
+
+<!-- BOTTOM NAV -->
+<nav class="bottom-nav">
+  <button class="nav-item active" data-page="pageDashboard" onclick="switchPage('pageDashboard')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+    สรุป
+  </button>
+  <button class="nav-item" data-page="pageCheckin" onclick="switchPage('pageCheckin')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 00-4-4H6a4 4 0 00-4-4v2"/><circle cx="9" cy="7" r="4"/><polyline points="16 11 18 13 22 9"/></svg>
+    เข้ากะ
+    <span class="nav-badge" id="checkinBadge" style="display:none">!</span>
+  </button>
+  <button class="nav-item" data-page="pageChats" onclick="switchPage('pageChats')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
+    แชท
+  </button>
+  <button class="nav-item" data-page="pageSettings" onclick="switchPage('pageSettings')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+    ตั้งค่า
+  </button>
+</nav>
+
+<script>
+/* ============================================================
+   ADMIN MONITOR v2.0 — JavaScript Engine
+   ============================================================ */
+
+// ===== LOGIN SYSTEM =====
+// รหัสผ่านจะถูกเก็บเป็น SHA-256 hash ใน localStorage
+async function hashPassword(password) {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(password + '_adminMonitor_salt_2024');
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function doLogin() {
+  const input = document.getElementById('loginPassword');
+  const errorEl = document.getElementById('loginError');
+  const password = input.value;
+
+  if (!password) { errorEl.textContent = 'กรุณาใส่รหัสผ่าน'; input.classList.add('error'); return; }
+
+  const savedHash = localStorage.getItem('adminMonitor_passHash');
+  if (!savedHash) {
+    errorEl.textContent = 'ยังไม่ได้ตั้งรหัสผ่าน — กด "ตั้งรหัสผ่านครั้งแรก" ด้านล่าง';
+    input.classList.add('error');
+    return;
+  }
+
+  const hash = await hashPassword(password);
+  if (hash === savedHash) {
+    // Login success
+    sessionStorage.setItem('adminMonitor_loggedIn', 'true');
+    document.getElementById('loginOverlay').classList.add('hidden');
+    document.body.classList.remove('app-hidden');
+    init();
+  } else {
+    errorEl.textContent = 'รหัสผ่านไม่ถูกต้อง';
+    input.classList.add('error');
+    input.value = '';
+    setTimeout(() => input.classList.remove('error'), 400);
+  }
+}
+
+async function setNewPassword() {
+  const p1 = document.getElementById('newPass1').value;
+  const p2 = document.getElementById('newPass2').value;
+  const errorEl = document.getElementById('loginError');
+
+  if (!p1 || p1.length < 4) { errorEl.textContent = 'รหัสผ่านต้องมีอย่างน้อย 4 ตัวอักษร'; return; }
+  if (p1 !== p2) { errorEl.textContent = 'รหัสผ่านไม่ตรงกัน'; return; }
+
+  const hash = await hashPassword(p1);
+  localStorage.setItem('adminMonitor_passHash', hash);
+  errorEl.textContent = '';
+
+  // Auto login after setting password
+  sessionStorage.setItem('adminMonitor_loggedIn', 'true');
+  document.getElementById('loginOverlay').classList.add('hidden');
+  document.body.classList.remove('app-hidden');
+  alert('ตั้งรหัสผ่านสำเร็จ! ครั้งต่อไปใช้รหัสนี้ในการเข้าสู่ระบบ');
+  init();
+}
+
+function checkLogin() {
+  const loggedIn = sessionStorage.getItem('adminMonitor_loggedIn');
+  if (loggedIn === 'true') {
+    document.getElementById('loginOverlay').classList.add('hidden');
+    document.body.classList.remove('app-hidden');
+    init();
+  }
+  // Otherwise login screen stays visible
+}
+
+function doLogout() {
+  if (!confirm('ออกจากระบบ?')) return;
+  sessionStorage.removeItem('adminMonitor_loggedIn');
+  document.getElementById('loginOverlay').classList.remove('hidden');
+  document.body.classList.add('app-hidden');
+  document.getElementById('loginPassword').value = '';
+  document.getElementById('loginError').textContent = '';
+}
+
+// ===== DEFAULT CONFIG (ไม่มี Token — กรอกผ่านหน้า Settings) =====
+const DEFAULT_CONFIG = {
+  pageAccessToken: "",
+  pageId: "",
+  admins: {
+    "น้องอาหมี่": {
+      emoji: "👩",
+      shifts: {
+        mon: { start: "08:30", end: "16:30", enabled: true },
+        tue: { start: "08:30", end: "16:30", enabled: true },
+        wed: { start: "08:30", end: "16:30", enabled: true },
+        thu: { start: "08:30", end: "16:30", enabled: true },
+        fri: { start: "08:30", end: "16:30", enabled: true },
+        sat: { start: "09:00", end: "15:00", enabled: true },
+        sun: { start: "", end: "", enabled: false }
+      }
+    },
+    "น้องตาล": {
+      emoji: "👧",
+      shifts: {
+        mon: { start: "16:30", end: "23:00", enabled: true },
+        tue: { start: "16:30", end: "23:00", enabled: true },
+        wed: { start: "16:30", end: "23:00", enabled: true },
+        thu: { start: "16:30", end: "23:00", enabled: true },
+        fri: { start: "16:30", end: "23:00", enabled: true },
+        sat: { start: "15:00", end: "22:00", enabled: true },
+        sun: { start: "", end: "", enabled: false }
+      }
+    }
+  },
+  correctAccounts: [],
+  accountKeywords: ["บัญชี","เลขบัญชี","โอนเงิน","ธนาคาร","กสิกร","ไทยพาณิชย์","กรุงเทพ","กรุงไทย","พร้อมเพย์","promptpay","SCB","KBank","BBL","ธ.ก.ส","ธกส","BAAC"],
+  categoryRules: {
+    "สอบถามราคา": ["ราคา","เท่าไหร่","กี่บาท"],
+    "สั่งซื้อสินค้า": ["สั่ง","ซื้อ","order","จอง"],
+    "เคลมสินค้า": ["เคลม","คืน","เปลี่ยน","ชำรุด","แตก"],
+    "ติดตามพัสดุ": ["พัสดุ","tracking","ขนส่ง","เลขพัสดุ","จัดส่ง"],
+    "สอบถามโปรโมชั่น": ["โปร","โปรโมชั่น","ลด","แถม","คูปอง"]
+  },
+  kpiExcellent: 5,
+  kpiNormal: 15,
+  lineToken: "",
+  lineUserId: "",
+  lineEnabled: false,
+  fetchHours: 24,
+  maxMinutes: 120,
+  autoUpdate: true
+};
+
+const DAYS = ['sun','mon','tue','wed','thu','fri','sat'];
+const DAY_LABELS = { mon:'จ.', tue:'อ.', wed:'พ.', thu:'พฤ.', fri:'ศ.', sat:'ส.', sun:'อา.' };
+const DAY_FULL = { mon:'วันจันทร์', tue:'วันอังคาร', wed:'วันพุธ', thu:'วันพฤหัสบดี', fri:'วันศุกร์', sat:'วันเสาร์', sun:'วันอาทิตย์' };
+
+// ===== STATE =====
+let config = {};
+let chatRecords = [];
+let checkInLog = [];
+let currentAdmin = null; // who is checked in
+let editingShiftAdmin = null;
+let charts = {};
+let shiftTimerId = null;
+let checkinTimerId = null;
+
+// ===== INIT =====
+function init() {
+  loadConfig();
+  loadCheckInLog();
+  loadChatData();
+  renderAdminSelector();
+  renderAdminSettings();
+  renderAccountTags();
+  populateSettingsForm();
+  updateShiftBar();
+  updateCheckinUI();
+  renderChatList();
+  renderDashboard();
+  setupAutoUpdate();
+  setupFilters();
+
+  // Update shift countdown every second
+  setInterval(updateShiftCountdown, 1000);
+  // Update checkin timer every second
+  setInterval(updateCheckinTimer, 1000);
+}
+
+// ===== STORAGE =====
+function loadConfig() {
+  const saved = localStorage.getItem('adminMonitor_config');
+  config = saved ? { ...DEFAULT_CONFIG, ...JSON.parse(saved) } : { ...DEFAULT_CONFIG };
+  // Ensure admins have emoji
+  for (const name in config.admins) {
+    if (!config.admins[name].emoji) config.admins[name].emoji = '👤';
+  }
+}
+
+function saveConfig() {
+  localStorage.setItem('adminMonitor_config', JSON.stringify(config));
+}
+
+function loadCheckInLog() {
+  const saved = localStorage.getItem('adminMonitor_checkins');
+  checkInLog = saved ? JSON.parse(saved) : [];
+  // Find current active check-in
+  const active = checkInLog.find(c => c.action === 'in' && !c.endTime);
+  if (active) currentAdmin = active.admin;
+}
+
+function saveCheckInLog() {
+  localStorage.setItem('adminMonitor_checkins', JSON.stringify(checkInLog));
+}
+
+function loadChatData() {
+  const saved = localStorage.getItem('adminMonitor_chats');
+  chatRecords = saved ? JSON.parse(saved) : [];
+}
+
+function saveChatData() {
+  localStorage.setItem('adminMonitor_chats', JSON.stringify(chatRecords));
+}
+
+// ===== PAGE NAVIGATION =====
+function switchPage(pageId) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById(pageId).classList.add('active');
+  document.querySelector(`[data-page="${pageId}"]`).classList.add('active');
+
+  if (pageId === 'pageDashboard') renderDashboard();
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2500);
+}
+
+// ===== SHIFT DETECTION =====
+function getDayKey(date) {
+  return DAYS[date.getDay()];
+}
+
+function getCurrentShiftAdmin() {
+  // Priority 1: Check-in
+  if (currentAdmin) return currentAdmin;
+
+  // Priority 2: Schedule-based
+  const now = new Date();
+  const dayKey = getDayKey(now);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  for (const [name, data] of Object.entries(config.admins)) {
+    const shift = data.shifts?.[dayKey];
+    if (!shift || !shift.enabled || !shift.start || !shift.end) continue;
+
+    const [sh, sm] = shift.start.split(':').map(Number);
+    const [eh, em] = shift.end.split(':').map(Number);
+    const startMin = sh * 60 + sm;
+    const endMin = eh * 60 + em;
+
+    if (endMin > startMin) {
+      // Same day shift
+      if (nowMin >= startMin && nowMin < endMin) return name;
+    } else {
+      // Overnight shift
+      if (nowMin >= startMin || nowMin < endMin) return name;
+    }
+  }
+  return null;
+}
+
+function getShiftEndTime(adminName) {
+  const now = new Date();
+  const dayKey = getDayKey(now);
+  const data = config.admins[adminName];
+  if (!data?.shifts?.[dayKey]) return null;
+
+  const shift = data.shifts[dayKey];
+  if (!shift.enabled || !shift.end) return null;
+
+  const [eh, em] = shift.end.split(':').map(Number);
+  const endTime = new Date(now);
+  endTime.setHours(eh, em, 0, 0);
+
+  // If end time is earlier than now (overnight shift), add a day
+  if (endTime <= now) endTime.setDate(endTime.getDate() + 1);
+  return endTime;
+}
+
+function detectAdminByTime(messageTime) {
+  // Check check-in log first
+  const msgDate = new Date(messageTime);
+  for (let i = checkInLog.length - 1; i >= 0; i--) {
+    const log = checkInLog[i];
+    if (log.action !== 'in') continue;
+    const inTime = new Date(log.timestamp);
+    const outTime = log.endTime ? new Date(log.endTime) : new Date();
+    if (msgDate >= inTime && msgDate <= outTime) return log.admin;
+  }
+
+  // Fallback: schedule
+  const dayKey = getDayKey(msgDate);
+  const msgMin = msgDate.getHours() * 60 + msgDate.getMinutes();
+
+  for (const [name, data] of Object.entries(config.admins)) {
+    const shift = data.shifts?.[dayKey];
+    if (!shift || !shift.enabled || !shift.start || !shift.end) continue;
+
+    const [sh, sm] = shift.start.split(':').map(Number);
+    const [eh, em] = shift.end.split(':').map(Number);
+    const startMin = sh * 60 + sm;
+    const endMin = eh * 60 + em;
+
+    if (endMin > startMin) {
+      if (msgMin >= startMin && msgMin < endMin) return name;
+    } else {
+      if (msgMin >= startMin || msgMin < endMin) return name;
+    }
+  }
+  return "ไม่ทราบ";
+}
+
+// ===== SHIFT BAR =====
+function updateShiftBar() {
+  const admin = getCurrentShiftAdmin();
+  const adminEl = document.getElementById('shiftAdmin');
+  const timeEl = document.getElementById('shiftTime');
+
+  if (admin) {
+    const data = config.admins[admin];
+    const dayKey = getDayKey(new Date());
+    const shift = data?.shifts?.[dayKey];
+    adminEl.textContent = `${data?.emoji || '👤'} ${admin}`;
+    if (shift && shift.start && shift.end) {
+      timeEl.innerHTML = `🕐 ${shift.start} - ${shift.end} (${DAY_FULL[dayKey]})`;
+    } else {
+      timeEl.innerHTML = `${currentAdmin ? '✅ Check-in แล้ว' : ''}`;
+    }
+    document.getElementById('shiftBar').style.background = 'linear-gradient(135deg, #4361ee, #7c3aed)';
+  } else {
+    adminEl.textContent = 'ไม่มีแอดมินเข้ากะ';
+    timeEl.innerHTML = 'ไม่มีกะในเวลานี้';
+    document.getElementById('shiftBar').style.background = 'linear-gradient(135deg, #6c757d, #495057)';
+  }
+  updateShiftCountdown();
+}
+
+function updateShiftCountdown() {
+  const admin = getCurrentShiftAdmin();
+  const el = document.getElementById('shiftCountdown');
+  if (!admin) { el.textContent = '--:--:--'; return; }
+
+  const endTime = getShiftEndTime(admin);
+  if (!endTime) { el.textContent = 'Check-in'; return; }
+
+  const diff = endTime - new Date();
+  if (diff <= 0) {
+    el.textContent = 'หมดกะแล้ว!';
+    return;
+  }
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  el.textContent = `เหลือ ${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+// ===== CHECK-IN SYSTEM =====
+function renderAdminSelector() {
+  const container = document.getElementById('adminSelector');
+  container.innerHTML = '';
+  for (const [name, data] of Object.entries(config.admins)) {
+    const btn = document.createElement('div');
+    btn.className = 'admin-btn' + (currentAdmin === name ? ' selected' : '');
+    btn.innerHTML = `<span class="admin-avatar">${data.emoji || '👤'}</span><span class="admin-name">${name}</span>`;
+    btn.onclick = () => selectAdmin(name);
+    container.appendChild(btn);
+  }
+}
+
+function selectAdmin(name) {
+  document.querySelectorAll('.admin-btn').forEach(b => b.classList.remove('selected'));
+  event.currentTarget.classList.add('selected');
+  // Store selected for check-in (but don't check in yet)
+  document.getElementById('checkinBtn').dataset.selected = name;
+  updateCheckinButton(name);
+}
+
+function updateCheckinButton(name) {
+  const btn = document.getElementById('checkinBtn');
+  if (currentAdmin === name) {
+    btn.className = 'checkin-action check-out';
+    btn.innerHTML = '<span class="action-icon">🔴</span>ออกกะ';
+  } else {
+    btn.className = 'checkin-action check-in';
+    btn.innerHTML = '<span class="action-icon">🟢</span>เข้ากะ';
+  }
+}
+
+function toggleCheckin() {
+  const btn = document.getElementById('checkinBtn');
+  const selected = btn.dataset.selected;
+
+  if (!selected && !currentAdmin) {
+    showToast('กรุณาเลือกชื่อแอดมินก่อน');
+    return;
+  }
+
+  if (currentAdmin) {
+    // Check OUT
+    const activeLog = checkInLog.find(c => c.action === 'in' && c.admin === currentAdmin && !c.endTime);
+    if (activeLog) activeLog.endTime = new Date().toISOString();
+    checkInLog.push({
+      action: 'out', admin: currentAdmin,
+      timestamp: new Date().toISOString()
+    });
+    showToast(`${currentAdmin} ออกกะแล้ว`);
+    currentAdmin = null;
+
+    // Trigger auto-update on shift end
+    if (config.autoUpdate) {
+      setTimeout(() => fetchData(), 1000);
+    }
+  } else {
+    // Check IN
+    currentAdmin = selected;
+    checkInLog.push({
+      action: 'in', admin: currentAdmin,
+      timestamp: new Date().toISOString(), endTime: null
+    });
+    showToast(`${currentAdmin} เข้ากะแล้ว`);
+  }
+
+  saveCheckInLog();
+  updateCheckinUI();
+  updateShiftBar();
+  renderAdminSelector();
+  renderCheckinHistory();
+}
+
+function updateCheckinUI() {
+  const statusBox = document.getElementById('checkinStatusBox');
+  const timerEl = document.getElementById('checkinTimer');
+  const badge = document.getElementById('checkinBadge');
+  const btn = document.getElementById('checkinBtn');
+
+  if (currentAdmin) {
+    const data = config.admins[currentAdmin];
+    statusBox.className = 'checkin-status on-duty';
+    statusBox.innerHTML = `${data?.emoji || '👤'} <strong>${currentAdmin}</strong> กำลังทำงาน`;
+    timerEl.style.display = 'block';
+    btn.className = 'checkin-action check-out';
+    btn.innerHTML = '<span class="action-icon">🔴</span>ออกกะ';
+    btn.dataset.selected = currentAdmin;
+    badge.style.display = 'none';
+  } else {
+    statusBox.className = 'checkin-status off-duty';
+    statusBox.innerHTML = 'ยังไม่มีแอดมินเข้ากะ';
+    timerEl.style.display = 'none';
+    btn.className = 'checkin-action check-in';
+    btn.innerHTML = '<span class="action-icon">🟢</span>เข้ากะ';
+
+    // Show badge if no one is checked in during shift
+    const scheduled = getCurrentShiftAdmin();
+    if (!scheduled) {
+      badge.style.display = 'flex';
+      badge.textContent = '!';
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+  renderCheckinHistory();
+}
+
+function updateCheckinTimer() {
+  if (!currentAdmin) return;
+  const activeLog = checkInLog.find(c => c.action === 'in' && c.admin === currentAdmin && !c.endTime);
+  if (!activeLog) return;
+
+  const diff = Date.now() - new Date(activeLog.timestamp).getTime();
+  const h = Math.floor(diff / 3600000);
+  const m = Math.floor((diff % 3600000) / 60000);
+  const s = Math.floor((diff % 60000) / 1000);
+  document.getElementById('checkinTimer').textContent =
+    `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+
+function renderCheckinHistory() {
+  const container = document.getElementById('checkinHistory');
+  const today = new Date().toDateString();
+  const todayLogs = checkInLog.filter(c => new Date(c.timestamp).toDateString() === today);
+
+  if (todayLogs.length === 0) {
+    container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><div class="empty-text">ยังไม่มีประวัติวันนี้</div></div>';
+    return;
+  }
+
+  container.innerHTML = todayLogs.slice().reverse().map(log => {
+    const time = new Date(log.timestamp).toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' });
+    const isIn = log.action === 'in';
+    return `<div class="history-item">
+      <div class="history-dot ${isIn ? 'in' : 'out'}"></div>
+      <div style="flex:1">
+        <strong>${log.admin}</strong> ${isIn ? 'เข้ากะ' : 'ออกกะ'}
+      </div>
+      <div style="color:var(--text2);font-size:12px">${time}</div>
+    </div>`;
+  }).join('');
+}
+
+// ===== FACEBOOK API =====
+async function fetchData() {
+  const token = config.pageAccessToken;
+  const pageId = config.pageId;
+
+  if (!token || token === 'YOUR_TOKEN') {
+    showToast('กรุณาตั้งค่า Page Access Token ก่อน');
+    switchPage('pageSettings');
+    return;
+  }
+
+  const refreshBar = document.getElementById('refreshBar');
+  refreshBar.classList.add('active');
+  document.getElementById('headerStatusText').textContent = 'กำลังดึงข้อมูล...';
+
+  try {
+    const sinceTime = Math.floor(Date.now() / 1000) - (config.fetchHours * 3600);
+    const convUrl = `https://graph.facebook.com/v19.0/${pageId}/conversations?fields=id,updated_time,participants&limit=50&access_token=${token}`;
+
+    const convResp = await fetch(convUrl);
+    if (!convResp.ok) throw new Error(`API Error: ${convResp.status}`);
+    const convData = await convResp.json();
+
+    if (!convData.data || convData.data.length === 0) {
+      showToast('ไม่พบการสนทนา');
+      refreshBar.classList.remove('active');
+      document.getElementById('headerStatusText').textContent = 'Online';
+      return;
+    }
+
+    const records = [];
+
+    for (const conv of convData.data.slice(0, 30)) {
+      try {
+        const msgUrl = `https://graph.facebook.com/v19.0/${conv.id}/messages?fields=id,message,from,created_time&limit=20&access_token=${token}`;
+        const msgResp = await fetch(msgUrl);
+        if (!msgResp.ok) continue;
+        const msgData = await msgResp.json();
+        if (!msgData.data || msgData.data.length < 2) continue;
+
+        const messages = msgData.data.reverse();
+        const customerName = conv.participants?.data?.find(p => p.id !== pageId)?.name || 'ลูกค้า';
+
+        // Find customer message -> page reply pairs
+        for (let i = 0; i < messages.length - 1; i++) {
+          const msg = messages[i];
+          const reply = messages[i + 1];
+
+          if (msg.from?.id === pageId || reply.from?.id !== pageId) continue;
+
+          const custTime = new Date(msg.created_time);
+          const replyTime = new Date(reply.created_time);
+          const diffMin = (replyTime - custTime) / 60000;
+
+          if (diffMin < 0 || diffMin > config.maxMinutes) continue;
+
+          const admin = detectAdminByTime(reply.created_time);
+          const category = classifyCategory(msg.message || '');
+          const accountCheck = checkAccount(reply.message || '');
+
+          records.push({
+            customer: customerName,
+            question: (msg.message || '').substring(0, 100),
+            reply: (reply.message || '').substring(0, 100),
+            custTime: custTime.toISOString(),
+            replyTime: replyTime.toISOString(),
+            responseMin: Math.round(diffMin * 10) / 10,
+            admin: admin,
+            category: category,
+            accountMentioned: accountCheck.mentioned,
+            accountCorrect: accountCheck.correct,
+            accountNumbers: accountCheck.numbers
+          });
+        }
+      } catch (e) { continue; }
+    }
+
+    chatRecords = records;
+    saveChatData();
+    renderDashboard();
+    renderChatList();
+
+    const now = new Date().toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' });
+    document.getElementById('lastUpdate').textContent = `อัพเดตล่าสุด: ${now} (${records.length} รายการ)`;
+    showToast(`ดึงข้อมูลสำเร็จ ${records.length} รายการ`);
+
+  } catch (err) {
+    console.error(err);
+    showToast('เกิดข้อผิดพลาด: ' + err.message);
+  }
+
+  refreshBar.classList.remove('active');
+  document.getElementById('headerStatusText').textContent = 'Online';
+}
+
+// ===== ANALYSIS =====
+function classifyCategory(text) {
+  if (!text) return 'อื่นๆ';
+  const lower = text.toLowerCase();
+  for (const [cat, keywords] of Object.entries(config.categoryRules)) {
+    if (keywords.some(kw => lower.includes(kw.toLowerCase()))) return cat;
+  }
+  return 'อื่นๆ';
+}
+
+function checkAccount(replyText) {
+  if (!replyText) return { mentioned: false, correct: true, numbers: [] };
+
+  const hasKeyword = config.accountKeywords.some(kw => replyText.includes(kw));
+  // Find numbers that look like bank accounts (8-15 digits, may have dashes)
+  const numPattern = /\d[\d\-]{7,15}\d/g;
+  const found = (replyText.match(numPattern) || []).map(n => n.replace(/-/g, ''));
+
+  if (!hasKeyword && found.length === 0) return { mentioned: false, correct: true, numbers: [] };
+
+  const correct = found.length === 0 || found.some(n => config.correctAccounts.includes(n));
+  return { mentioned: true, correct: correct, numbers: found };
+}
+
+function calculateKPI(records, adminName) {
+  const filtered = adminName ? records.filter(r => r.admin === adminName) : records;
+  if (filtered.length === 0) return {
+    total: 0, avgMin: 0, within5: 0, over15: 0,
+    accountAccuracy: 100, grade: '-', fast: 0, normal: 0, slow: 0
+  };
+
+  const times = filtered.map(r => r.responseMin);
+  const avg = times.reduce((a, b) => a + b, 0) / times.length;
+  const fast = times.filter(t => t <= config.kpiExcellent).length;
+  const normal = times.filter(t => t > config.kpiExcellent && t <= config.kpiNormal).length;
+  const slow = times.filter(t => t > config.kpiNormal).length;
+
+  const accMentioned = filtered.filter(r => r.accountMentioned);
+  const accCorrect = accMentioned.filter(r => r.accountCorrect);
+  const accPct = accMentioned.length > 0 ? Math.round((accCorrect.length / accMentioned.length) * 100) : 100;
+
+  // Grade
+  let grade = 'D';
+  const fastPct = (fast / filtered.length) * 100;
+  if (avg <= config.kpiExcellent && accPct >= 100 && fastPct >= 80) grade = 'A';
+  else if (avg <= config.kpiNormal && accPct >= 90 && fastPct >= 60) grade = 'B';
+  else if (avg <= config.kpiNormal * 1.5 && accPct >= 80) grade = 'C';
+
+  return {
+    total: filtered.length,
+    avgMin: Math.round(avg * 10) / 10,
+    within5: fast, over15: slow,
+    accountAccuracy: accPct,
+    grade: grade, fast, normal, slow
+  };
+}
+
+// ===== DASHBOARD RENDER =====
+function renderDashboard() {
+  const kpi = calculateKPI(chatRecords);
+
+  // KPI Cards
+  document.getElementById('kpiChats').textContent = kpi.total;
+  document.getElementById('kpiAvgTime').textContent = kpi.avgMin;
+  document.getElementById('kpiAccuracy').textContent = kpi.accountAccuracy + '%';
+  document.getElementById('kpiGrade').textContent = kpi.grade;
+
+  // Color-code KPI cards
+  const cards = document.querySelectorAll('.kpi-card');
+  cards[1].className = 'kpi-card ' + (kpi.avgMin <= config.kpiExcellent ? 'success' : kpi.avgMin <= config.kpiNormal ? '' : 'danger');
+  cards[2].className = 'kpi-card ' + (kpi.accountAccuracy >= 100 ? 'success' : kpi.accountAccuracy >= 90 ? 'warning' : 'danger');
+  cards[3].className = 'kpi-card ' + (kpi.grade === 'A' ? 'success' : kpi.grade === 'B' ? '' : kpi.grade === 'C' ? 'warning' : 'danger');
+
+  // Alerts
+  renderAlerts();
+
+  // Admin Compare
+  renderAdminCompare();
+
+  // Charts
+  renderCharts();
+}
+
+function renderAlerts() {
+  const container = document.getElementById('alertList');
+  const alerts = [];
+
+  // Check for account errors
+  const accErrors = chatRecords.filter(r => r.accountMentioned && !r.accountCorrect);
+  if (accErrors.length > 0) {
+    alerts.push({ type: 'danger', icon: '🚨', text: `พบเลขบัญชีผิด ${accErrors.length} รายการ!` });
+  }
+
+  // Check for slow responses
+  const slowChats = chatRecords.filter(r => r.responseMin > config.kpiNormal);
+  if (slowChats.length > 0) {
+    alerts.push({ type: 'warning', icon: '⏰', text: `ตอบช้า (>${config.kpiNormal}นาที) ${slowChats.length} รายการ` });
+  }
+
+  // Check if no admin checked in
+  if (!currentAdmin && !getCurrentShiftAdmin()) {
+    alerts.push({ type: 'warning', icon: '👤', text: 'ไม่มีแอดมินเข้ากะในเวลานี้' });
+  }
+
+  // Good performance
+  if (chatRecords.length > 0 && accErrors.length === 0 && slowChats.length === 0) {
+    alerts.push({ type: 'success', icon: '✨', text: 'ผลงานดีเยี่ยม! ไม่มีปัญหาใดๆ' });
+  }
+
+  container.innerHTML = alerts.map(a =>
+    `<div class="alert-item alert-${a.type}"><span class="alert-icon">${a.icon}</span>${a.text}</div>`
+  ).join('');
+}
+
+function renderAdminCompare() {
+  const container = document.getElementById('adminCompare');
+  container.innerHTML = '';
+
+  for (const [name, data] of Object.entries(config.admins)) {
+    const kpi = calculateKPI(chatRecords, name);
+    container.innerHTML += `
+      <div class="admin-card">
+        <div class="admin-emoji">${data.emoji || '👤'}</div>
+        <div class="admin-name">${name}</div>
+        <div class="admin-stat">แชท: <strong>${kpi.total}</strong></div>
+        <div class="admin-stat">เฉลี่ย: <strong>${kpi.avgMin}</strong> น.</div>
+        <div class="admin-stat">บัญชี: <strong>${kpi.accountAccuracy}%</strong></div>
+        <div class="grade-badge grade-${kpi.grade}">${kpi.grade}</div>
+      </div>`;
+  }
+}
+
+function renderCharts() {
+  // Destroy old charts
+  Object.values(charts).forEach(c => c.destroy?.());
+  charts = {};
+
+  if (chatRecords.length === 0) return;
+
+  // 1. Response Time Bar Chart per admin
+  const adminNames = Object.keys(config.admins);
+  const adminData = adminNames.map(name => {
+    const kpi = calculateKPI(chatRecords, name);
+    return kpi.avgMin;
+  });
+
+  charts.responseTime = new Chart(document.getElementById('chartResponseTime'), {
+    type: 'bar',
+    data: {
+      labels: adminNames,
+      datasets: [{
+        label: 'เวลาตอบเฉลี่ย (นาที)',
+        data: adminData,
+        backgroundColor: adminData.map(v =>
+          v <= config.kpiExcellent ? '#2ecc71' : v <= config.kpiNormal ? '#f39c12' : '#e74c3c'
+        ),
+        borderRadius: 8, barThickness: 40
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, title: { display: true, text: 'นาที' } }
+      }
+    }
+  });
+
+  // 2. Category Doughnut
+  const catCounts = {};
+  chatRecords.forEach(r => { catCounts[r.category] = (catCounts[r.category] || 0) + 1; });
+  const catLabels = Object.keys(catCounts);
+  const catData = Object.values(catCounts);
+  const catColors = ['#4361ee','#2ecc71','#f39c12','#e74c3c','#9b59b6','#1abc9c','#e67e22'];
+
+  charts.category = new Chart(document.getElementById('chartCategory'), {
+    type: 'doughnut',
+    data: {
+      labels: catLabels,
+      datasets: [{ data: catData, backgroundColor: catColors.slice(0, catLabels.length), borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { position: 'bottom', labels: { font: { size: 11 } } } }
+    }
+  });
+
+  // 3. Hourly Line Chart
+  const hourCounts = Array(24).fill(0);
+  chatRecords.forEach(r => {
+    const h = new Date(r.replyTime).getHours();
+    hourCounts[h]++;
+  });
+
+  charts.hourly = new Chart(document.getElementById('chartHourly'), {
+    type: 'line',
+    data: {
+      labels: Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`),
+      datasets: [{
+        label: 'จำนวนแชท',
+        data: hourCounts,
+        borderColor: '#4361ee', backgroundColor: 'rgba(67,97,238,.1)',
+        fill: true, tension: .4, pointRadius: 3
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: { y: { beginAtZero: true } }
+    }
+  });
+}
+
+// ===== CHAT LIST =====
+function renderChatList(filter = 'all') {
+  const container = document.getElementById('chatList');
+  let filtered = [...chatRecords];
+
+  if (filter === 'fast') filtered = filtered.filter(r => r.responseMin <= config.kpiExcellent);
+  else if (filter === 'normal') filtered = filtered.filter(r => r.responseMin > config.kpiExcellent && r.responseMin <= config.kpiNormal);
+  else if (filter === 'slow') filtered = filtered.filter(r => r.responseMin > config.kpiNormal);
+  else if (filter === 'account-error') filtered = filtered.filter(r => r.accountMentioned && !r.accountCorrect);
+
+  if (filtered.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">💬</div><div class="empty-text">${filter === 'all' ? 'ยังไม่มีข้อมูลแชท' : 'ไม่พบรายการที่ตรงกับตัวกรอง'}</div></div>`;
+    return;
+  }
+
+  // Sort by time desc
+  filtered.sort((a, b) => new Date(b.replyTime) - new Date(a.replyTime));
+
+  container.innerHTML = filtered.map(r => {
+    const speed = r.responseMin <= config.kpiExcellent ? 'fast' : r.responseMin <= config.kpiNormal ? 'normal' : 'slow';
+    const speedLabel = speed === 'fast' ? `${r.responseMin} น.` : speed === 'normal' ? `${r.responseMin} น.` : `${r.responseMin} น.`;
+    const time = new Date(r.replyTime).toLocaleString('th-TH', { hour:'2-digit', minute:'2-digit', day:'2-digit', month:'short' });
+    const adminData = config.admins[r.admin];
+
+    let accountWarn = '';
+    if (r.accountMentioned && !r.accountCorrect) {
+      accountWarn = `<div class="account-warn">⚠️ เลขบัญชีผิด: ${r.accountNumbers.join(', ')}</div>`;
+    }
+
+    return `<div class="chat-item ${speed}">
+      <div class="chat-header">
+        <span class="chat-customer">${r.customer}</span>
+        <span class="chat-time-badge ${speed}">${speedLabel}</span>
+      </div>
+      <div class="chat-meta">
+        <span>👤 ${adminData?.emoji || ''} ${r.admin}</span>
+        <span>📋 ${r.category}</span>
+        <span>🕐 ${time}</span>
+      </div>
+      ${r.question ? `<div style="font-size:12px;color:var(--text2);margin-top:6px;padding:6px 8px;background:var(--bg);border-radius:6px">💬 ${r.question}</div>` : ''}
+      ${accountWarn}
+    </div>`;
+  }).join('');
+}
+
+function setupFilters() {
+  document.querySelectorAll('.filter-chip').forEach(chip => {
+    chip.addEventListener('click', () => {
+      document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      renderChatList(chip.dataset.filter);
+    });
+  });
+}
+
+// ===== SETTINGS =====
+function renderAdminSettings() {
+  const container = document.getElementById('adminSettingsList');
+  container.innerHTML = '';
+
+  for (const [name, data] of Object.entries(config.admins)) {
+    const dayKey = getDayKey(new Date());
+    const todayShift = data.shifts?.[dayKey];
+    const shiftText = todayShift?.enabled
+      ? `วันนี้: ${todayShift.start || '--'} - ${todayShift.end || '--'}`
+      : 'วันนี้: หยุด';
+
+    container.innerHTML += `
+      <div class="setting-item" style="flex-wrap:wrap">
+        <div class="setting-icon">${data.emoji || '👤'}</div>
+        <div class="setting-info" style="flex:1;min-width:0">
+          <div class="setting-label">${name}</div>
+          <div class="setting-desc">${shiftText}</div>
+        </div>
+        <button class="btn btn-sm btn-outline" onclick="openShiftModal('${name}')">ตารางกะ</button>
+        <button class="btn btn-sm btn-danger" onclick="removeAdmin('${name}')" style="padding:8px 10px">🗑</button>
+      </div>`;
+  }
+}
+
+function addAdmin() {
+  const name = prompt('ชื่อแอดมินใหม่:');
+  if (!name || name.trim() === '') return;
+
+  const emoji = prompt('Emoji ประจำตัว (เช่น 👩 👧 🧑):', '👤') || '👤';
+
+  config.admins[name.trim()] = {
+    emoji: emoji,
+    shifts: {
+      mon: { start: "09:00", end: "17:00", enabled: true },
+      tue: { start: "09:00", end: "17:00", enabled: true },
+      wed: { start: "09:00", end: "17:00", enabled: true },
+      thu: { start: "09:00", end: "17:00", enabled: true },
+      fri: { start: "09:00", end: "17:00", enabled: true },
+      sat: { start: "", end: "", enabled: false },
+      sun: { start: "", end: "", enabled: false }
+    }
+  };
+  saveConfig();
+  renderAdminSettings();
+  renderAdminSelector();
+  showToast(`เพิ่ม ${name.trim()} แล้ว`);
+}
+
+function removeAdmin(name) {
+  if (!confirm(`ลบ "${name}" ออกจากระบบ?`)) return;
+  delete config.admins[name];
+  saveConfig();
+  renderAdminSettings();
+  renderAdminSelector();
+  showToast(`ลบ ${name} แล้ว`);
+}
+
+// ===== SHIFT MODAL =====
+function openShiftModal(adminName) {
+  editingShiftAdmin = adminName;
+  const data = config.admins[adminName];
+  document.getElementById('shiftModalTitle').textContent = `ตารางกะ: ${adminName}`;
+
+  const grid = document.getElementById('shiftGridContent');
+  // Keep header row, clear the rest
+  const header = grid.innerHTML.split('</div>').slice(0, 4).join('</div>') + '</div>';
+  grid.innerHTML = header;
+
+  const orderedDays = ['mon','tue','wed','thu','fri','sat','sun'];
+  for (const day of orderedDays) {
+    const shift = data.shifts?.[day] || { start: '', end: '', enabled: false };
+    grid.innerHTML += `
+      <div class="day-label">${DAY_LABELS[day]}</div>
+      <input type="time" id="shift_${day}_start" value="${shift.start || ''}">
+      <input type="time" id="shift_${day}_end" value="${shift.end || ''}">
+      <div class="toggle-wrap">
+        <label class="toggle">
+          <input type="checkbox" id="shift_${day}_on" ${shift.enabled ? 'checked' : ''}>
+          <span class="slider"></span>
+        </label>
+      </div>`;
+  }
+
+  document.getElementById('shiftModal').classList.add('show');
+}
+
+function closeShiftModal() {
+  document.getElementById('shiftModal').classList.remove('show');
+  editingShiftAdmin = null;
+}
+
+function saveShiftSchedule() {
+  if (!editingShiftAdmin) return;
+  const orderedDays = ['mon','tue','wed','thu','fri','sat','sun'];
+  const shifts = {};
+
+  for (const day of orderedDays) {
+    shifts[day] = {
+      start: document.getElementById(`shift_${day}_start`).value,
+      end: document.getElementById(`shift_${day}_end`).value,
+      enabled: document.getElementById(`shift_${day}_on`).checked
+    };
+  }
+
+  config.admins[editingShiftAdmin].shifts = shifts;
+  saveConfig();
+  closeShiftModal();
+  renderAdminSettings();
+  updateShiftBar();
+  showToast(`บันทึกตารางกะ ${editingShiftAdmin} แล้ว`);
+}
+
+// Click outside modal to close
+document.getElementById('shiftModal').addEventListener('click', function(e) {
+  if (e.target === this) closeShiftModal();
+});
+
+// ===== BANK ACCOUNTS =====
+function renderAccountTags() {
+  const container = document.getElementById('accountTags');
+  container.innerHTML = config.correctAccounts.map((acc, i) =>
+    `<span class="account-tag">${acc}<span class="remove-tag" onclick="removeAccount(${i})">&times;</span></span>`
+  ).join('');
+}
+
+function addAccount() {
+  const input = document.getElementById('newAccount');
+  const val = input.value.trim().replace(/[^0-9]/g, '');
+  if (!val) return;
+  if (config.correctAccounts.includes(val)) { showToast('เลขบัญชีนี้มีอยู่แล้ว'); return; }
+  config.correctAccounts.push(val);
+  saveConfig();
+  renderAccountTags();
+  input.value = '';
+  showToast('เพิ่มเลขบัญชีแล้ว');
+}
+
+function removeAccount(idx) {
+  config.correctAccounts.splice(idx, 1);
+  saveConfig();
+  renderAccountTags();
+}
+
+// ===== SETTINGS FORM =====
+function populateSettingsForm() {
+  document.getElementById('setToken').value = config.pageAccessToken || '';
+  document.getElementById('setPageId').value = config.pageId || '';
+  document.getElementById('kpiExcellent').value = config.kpiExcellent;
+  document.getElementById('kpiNormal').value = config.kpiNormal;
+  document.getElementById('setLineToken').value = config.lineToken || '';
+  document.getElementById('setLineUserId').value = config.lineUserId || '';
+  document.getElementById('setLineEnabled').checked = config.lineEnabled;
+  document.getElementById('setFetchHours').value = config.fetchHours;
+  document.getElementById('setMaxMinutes').value = config.maxMinutes;
+  document.getElementById('setAutoUpdate').checked = config.autoUpdate;
+}
+
+function saveSettings() {
+  config.pageAccessToken = document.getElementById('setToken').value.trim();
+  config.pageId = document.getElementById('setPageId').value.trim();
+  config.kpiExcellent = parseInt(document.getElementById('kpiExcellent').value) || 5;
+  config.kpiNormal = parseInt(document.getElementById('kpiNormal').value) || 15;
+  config.lineToken = document.getElementById('setLineToken').value.trim();
+  config.lineUserId = document.getElementById('setLineUserId').value.trim();
+  config.lineEnabled = document.getElementById('setLineEnabled').checked;
+  config.fetchHours = parseInt(document.getElementById('setFetchHours').value) || 24;
+  config.maxMinutes = parseInt(document.getElementById('setMaxMinutes').value) || 120;
+  config.autoUpdate = document.getElementById('setAutoUpdate').checked;
+
+  saveConfig();
+  setupAutoUpdate();
+  showToast('บันทึกการตั้งค่าแล้ว');
+}
+
+function exportSettings() {
+  let py = `# config.py — สร้างจาก Admin Monitor\n`;
+  py += `# สร้างเมื่อ: ${new Date().toLocaleString('th-TH')}\n\n`;
+  py += `PAGE_ACCESS_TOKEN = "${config.pageAccessToken}"\n`;
+  py += `PAGE_ID = "${config.pageId}"\n\n`;
+
+  py += `ADMINS = {\n`;
+  for (const [name, data] of Object.entries(config.admins)) {
+    const dayKey = getDayKey(new Date());
+    const shift = data.shifts?.[dayKey] || {};
+    py += `    "${name}": {\n`;
+    py += `        "shift_start": "${shift.start || ''}",\n`;
+    py += `        "shift_end": "${shift.end || ''}",\n`;
+    py += `        "shift_label": "${shift.start || ''}-${shift.end || ''}",\n`;
+    py += `        "fb_user_id": "",\n`;
+    py += `    },\n`;
+  }
+  py += `}\n\n`;
+
+  py += `KPI = {\n`;
+  py += `    "response_time_excellent": ${config.kpiExcellent},\n`;
+  py += `    "response_time_normal": ${config.kpiNormal},\n`;
+  py += `}\n\n`;
+
+  py += `CORRECT_ACCOUNTS = [\n`;
+  config.correctAccounts.forEach(a => { py += `    "${a}",\n`; });
+  py += `]\n\n`;
+
+  py += `LINE_CHANNEL_ACCESS_TOKEN = "${config.lineToken}"\n`;
+  py += `LINE_USER_ID = "${config.lineUserId}"\n`;
+  py += `LINE_ENABLED = ${config.lineEnabled ? 'True' : 'False'}\n`;
+  py += `MAX_RESPONSE_MINUTES = ${config.maxMinutes}\n`;
+
+  const blob = new Blob([py], { type: 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'config.py';
+  a.click(); URL.revokeObjectURL(url);
+  showToast('ดาวน์โหลด config.py แล้ว');
+}
+
+// ===== AUTO UPDATE ON SHIFT END =====
+function setupAutoUpdate() {
+  if (shiftTimerId) clearInterval(shiftTimerId);
+  if (!config.autoUpdate) return;
+
+  shiftTimerId = setInterval(() => {
+    // Check if any admin's shift just ended (within 1 minute)
+    const now = new Date();
+    const dayKey = getDayKey(now);
+    const nowMin = now.getHours() * 60 + now.getMinutes();
+
+    for (const [name, data] of Object.entries(config.admins)) {
+      const shift = data.shifts?.[dayKey];
+      if (!shift || !shift.enabled || !shift.end) continue;
+
+      const [eh, em] = shift.end.split(':').map(Number);
+      const endMin = eh * 60 + em;
+
+      // If shift just ended (within 1 minute)
+      if (Math.abs(nowMin - endMin) === 0) {
+        console.log(`[AUTO] กะของ ${name} จบแล้ว — อัพเดตข้อมูล`);
+        showToast(`กะของ ${name} จบแล้ว — กำลังอัพเดต...`);
+        fetchData();
+        break;
+      }
+    }
+  }, 60000); // Check every minute
+}
+
+// ===== INIT ON LOAD =====
+// ตรวจสอบ Login ก่อน — ถ้า session ยังอยู่จะข้าม login ไปเลย
+document.addEventListener('DOMContentLoaded', checkLogin);
+</script>
+</body>
+</html>
